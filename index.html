@@ -181,7 +181,7 @@ function report(){
   all.forEach((k,i)=>{const v=totals[i],prev=totals[i-1],head=el('div',null,'row head'),bar=el('div',null,'bar');head.append(el('span',k.split('-').reverse().join('/')+(k===cur?' (עד היום)':'')),el('b',money(v)));if(prev){const p=Math.round((v-prev)/prev*100);head.append(el('span',p>0?`▲ עלייה של ${p}%`:p<0?`▼ ירידה של ${-p}%`:'ללא שינוי',p>0?'urgent':p<0?'down':'mute'));}bar.style.width=v/max*100+'%';const parts=el('small');UNITS.forEach((u,j)=>{const x=by[k]?.[u];if(!x)return;const seg=el('span');seg.style.cssText=`flex:${x};background:${COLORS[j]}`;bar.append(seg);const s=el('span',`${u}: ${money(x)}  `);s.prepend(dot(j));parts.append(s);});chart.append(head,bar,parts);});
   sec.replaceChildren(chart,w,el('p','החודש נקבע לפי תאריך ההזמנה. השינוי מחושב מול החודש הקודם.','mute'));
 }
-async function delIncome(id){try{income=income.filter(x=>x.id!==id);writeStore(STORE_INCOME,income);budget();}catch(e){showStatus('המחיקה נכשלה: '+e.message);}}catch(e){showStatus('המחיקה נכשלה: '+e.message);}}
+async function delIncome(id){try{income=income.filter(x=>x.id!==id);writeStore(STORE_INCOME,income);budget();}catch(e){showStatus('המחיקה נכשלה: '+e.message);}}
 g.onsubmit=async e=>{e.preventDefault();if(!admin){showStatus('רק מנהל יכול לעדכן את התקציב.');return;}const d=Object.fromEntries(new FormData(g)),id='i'+crypto.randomUUID().replaceAll('-','');d.amount=+d.amount;try{income.push({id,...d,createdBy:currentUser.uid});writeStore(STORE_INCOME,income);g.reset();showStatus('ההכנסה נשמרה בדפדפן זה.');budget();}catch(e){showStatus('השמירה נכשלה: '+e.message);}};
 function budget(){
   if(!admin){cash.replaceChildren(el('p','נתוני התקציב זמינים למנהל בלבד.','mute'));return;}

@@ -5,9 +5,10 @@ The static site is hosted on Render. Authentication and shared data are provided
 ## One-time Firebase Console setup
 
 1. Open Firebase Console and select project `moneywise-85baa`.
-2. In **Authentication → Sign-in method**, enable **Google**.
+2. In **Authentication → Sign-in method**, enable **Anonymous** and **Email/Password**. Google sign-in is no longer used.
 3. In **Authentication → Settings → Authorized domains**, confirm `moneywise-3myv.onrender.com` is listed.
-4. In **Firestore Database**, create the database if it does not exist.
+4. In **Authentication → Users**, add the manager account `1005340030@ort.edu.gov.il` with a password. The manager account must have a verified email address for admin permissions.
+5. In **Firestore Database**, create the database if it does not exist.
 
 ## Publish the security rules
 
@@ -23,8 +24,9 @@ Do not leave the existing deny-all rules in place; the app will not be able to r
 
 ## Access model
 
-- Any signed-in Google account can read shared purchase requests and submit a new request.
-- Only the verified Google account `1005340030@ort.edu.gov.il` can approve/reject, edit prices, delete requests, and manage income/budget records.
+- Visitors are signed in automatically with Firebase Anonymous Authentication and can read shared purchase requests and submit a new request.
+- The manager signs in with the email/password account `1005340030@ort.edu.gov.il`.
+- Only that verified manager account can approve/reject, edit prices, delete requests, and manage income/budget records.
 - Budget/income records are readable only by the admin.
 - Do not share Firebase service-account keys or private credentials.
 

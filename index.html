@@ -87,23 +87,11 @@ th,td{border:1px solid var(--line);padding:6px 10px;text-align:right;white-space
 </main>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, signInAnonymously, signInWithEmailAndPassword, sendEmailVerification, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+// מצב מקומי זמני: ללא Firebase.
 
-const firebaseConfig = {
-  apiKey: "AIzaSyCEIVuvUuU-7y8hSfDWvq06oHK0cNMS6G8",
-  authDomain: "moneywise-85baa.firebaseapp.com",
-  projectId: "moneywise-85baa",
-  storageBucket: "moneywise-85baa.firebasestorage.app",
-  messagingSenderId: "711834020640",
-  appId: "1:711834020640:web:32bac1013b0ed75e58c545",
-  measurementId: "G-8EETCG6EDY"
-};
-const ADMIN_EMAIL = "1005340030@ort.edu.gov.il".toLowerCase();
-const appFirebase = initializeApp(firebaseConfig);
-const auth = getAuth(appFirebase);
-const db = getFirestore(appFirebase);
+const STORE_REQUESTS="moneywise_local_requests_v1", STORE_INCOME="moneywise_local_income_v1";
+const readStore=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return[]}};
+const writeStore=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 
 const $ = s => document.querySelector(s);
 const el = (tag, text, cls) => { const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e; };
@@ -111,39 +99,16 @@ const money = n => '₪'+Number(n||0).toLocaleString('he-IL',{maximumFractionDig
 const CATS=['ציוד משרדי','מחשוב ותוכנה','ריהוט','ניקיון','כיבוד ומטבח','תחזוקה','אחר'];
 const UNITS=['חטיבה','תיכון','גם וגם','לא שויך'], COLORS=['var(--acc)','var(--warn)','#8a6bd1','#8a9896'];
 const STAGES=['ממתינה לאישור','אושרה','הוזמנה','התקבלה'], NEXT=['אישור','סימון כהוזמנה','סימון כהתקבלה'], NO='נדחתה';
-let currentUser=null, admin=false, rows=[], income=[], stopRequests=null, stopIncome=null;
+let currentUser={uid:"local-browser",email:null}, admin=true, rows=readStore(STORE_REQUESTS), income=readStore(STORE_INCOME);
 const drafts={};
 const f=$('#f'), g=$('#g'), msg=$('#msg'), cards=$('#cards'), filter=$('#filter'), cash=$('#cash');
 f.elements.cat.append(...CATS.map(c=>el('option',c)));
 filter.append(...[...STAGES,NO].map(s=>el('option',s)));
 
-$('#managerLoginBtn').onclick=()=>{$('#managerLoginPanel').hidden=false;$('#managerLoginMessage').textContent='';};
-$('#cancelManagerLogin').onclick=()=>{$('#managerLoginPanel').hidden=true;$('#managerLoginForm').reset();};
-$('#managerLoginForm').onsubmit=async e=>{
-  e.preventDefault(); const b=e.currentTarget.querySelector('button[type="submit"],button:not([type])'); b.disabled=true;
-  $('#managerLoginMessage').textContent='בודק פרטי מנהל…';
-  try {
-    const password=new FormData(e.currentTarget).get('password');
-    const credential=await signInWithEmailAndPassword(auth,ADMIN_EMAIL,password);
-    if(!credential.user.emailVerified) {
-      await sendEmailVerification(credential.user);
-      await signOut(auth);
-      $('#managerLoginMessage').textContent='שלחנו הודעת אימות לכתובת המנהל. אשר את כתובת הדוא״ל ונסה להתחבר שוב.';
-    } else { $('#managerLoginPanel').hidden=true; e.currentTarget.reset(); }
-  } catch(err) { $('#managerLoginMessage').textContent='הכניסה נכשלה: '+err.message; }
-  finally { b.disabled=false; }
-};
-$('#logout').onclick=async()=>{try{await signOut(auth);await signInAnonymously(auth);}catch(e){showStatus('היציאה נכשלה: '+e.message);}};
-let startingGuest=false;
-function setSignedInUI(user) {
-  $('#authPanel').hidden=!!user; $('#app').hidden=!user;
-  if(user) {
-    const isAdmin=user.email?.toLowerCase()===ADMIN_EMAIL&&user.emailVerified;
-    $('#userInfo').textContent=isAdmin?'מחובר כמנהל':'מחובר כמשתמש אורח';
-    $('#adminEmailNote').hidden=isAdmin;
-    $('#managerLoginBtn').hidden=isAdmin;
-    $('#logout').hidden=!isAdmin;
-  } else { $('#userInfo').textContent=''; }
+function setSignedInUI(){
+  $('#authPanel').hidden=true;$('#app').hidden=false;
+  $('#userInfo').textContent='מצב מקומי – הנתונים נשמרים בדפדפן זה';
+  $('#adminEmailNote').hidden=false;$('#managerLoginBtn').hidden=true;$('#logout').hidden=true;$('#managerLoginPanel').hidden=true;
 }
 function showStatus(t){msg.textContent=t;}
 function draw(){
@@ -151,24 +116,10 @@ function draw(){
   document.querySelectorAll('.adm').forEach(x=>x.hidden=!admin);
   cards_(); report(); budget();
 }
-function watchData(){
-  if(stopRequests)stopRequests(); if(stopIncome)stopIncome();
-  stopRequests=onSnapshot(collection(db,'requests'),s=>{
-    rows=s.docs.map(d=>({id:d.id,...d.data()}));
-    showStatus(''); draw();
-  },e=>showStatus('טעינת הבקשות נכשלה. בדוק את כללי Firestore: '+e.message));
-  if(admin) {
-    stopIncome=onSnapshot(collection(db,'income'),s=>{
-      income=s.docs.map(d=>({id:d.id,...d.data()})); budget();
-    },e=>showStatus('טעינת ההכנסות נכשלה. בדוק הרשאות מנהל ב-Firestore: '+e.message));
-  } else { income=[]; budget(); }
-}
+function watchData(){rows=readStore(STORE_REQUESTS);income=readStore(STORE_INCOME);showStatus('מצב מקומי פעיל. הנתונים נשמרים בדפדפן זה בלבד.');draw();}
 async function save(id,data){
-  try {
-    if(!admin && data.stage!==0) throw new Error('אין הרשאה לבצע פעולת ניהול');
-    await setDoc(doc(db,'requests',id),data);
-    return true;
-  } catch(e) { showStatus('השמירה נכשלה: '+e.message); return false; }
+  try{const i=rows.findIndex(x=>x.id===id);if(i<0)rows.push({id,...data});else rows[i]={id,...data};writeStore(STORE_REQUESTS,rows);draw();return true;}
+  catch(e){showStatus('השמירה המקומית נכשלה: '+e.message);return false;}
 }
 f.onsubmit=async e=>{
   e.preventDefault();
@@ -199,7 +150,7 @@ function cards_(){
     if(r.price!=null)a.append(el('div',`מחיר ליחידה ${money(r.price)}, סה״כ ${money(r.price*r.qty)}`));
     if(!admin)return a;
     const bar=el('div',null,'row'),del=el('button','מחיקה');
-    del.onclick=async()=>{if(!confirm('למחוק את הבקשה?'))return;try{await deleteDoc(doc(db,'requests',r.id));}catch(e){showStatus('המחיקה נכשלה: '+e.message);}};
+    del.onclick=async()=>{if(!confirm('למחוק את הבקשה?'))return;try{rows=rows.filter(x=>x.id!==r.id);writeStore(STORE_REQUESTS,rows);draw();}catch(e){showStatus('המחיקה נכשלה: '+e.message);}};
     if(r.stage<0){bar.append(del);a.append(bar);return a;}
     const p=el('input');p.type='number';p.min=0;p.step='0.01';p.placeholder='מחיר ליחידה';p.dataset.price=1;p.setAttribute('aria-label','מחיר ליחידה');p.value=drafts[r.id]??r.price??'';p.oninput=()=>drafts[r.id]=p.value;
     const val=()=>p.value===''?null:Math.max(0,+p.value);
@@ -230,8 +181,8 @@ function report(){
   all.forEach((k,i)=>{const v=totals[i],prev=totals[i-1],head=el('div',null,'row head'),bar=el('div',null,'bar');head.append(el('span',k.split('-').reverse().join('/')+(k===cur?' (עד היום)':'')),el('b',money(v)));if(prev){const p=Math.round((v-prev)/prev*100);head.append(el('span',p>0?`▲ עלייה של ${p}%`:p<0?`▼ ירידה של ${-p}%`:'ללא שינוי',p>0?'urgent':p<0?'down':'mute'));}bar.style.width=v/max*100+'%';const parts=el('small');UNITS.forEach((u,j)=>{const x=by[k]?.[u];if(!x)return;const seg=el('span');seg.style.cssText=`flex:${x};background:${COLORS[j]}`;bar.append(seg);const s=el('span',`${u}: ${money(x)}  `);s.prepend(dot(j));parts.append(s);});chart.append(head,bar,parts);});
   sec.replaceChildren(chart,w,el('p','החודש נקבע לפי תאריך ההזמנה. השינוי מחושב מול החודש הקודם.','mute'));
 }
-async function delIncome(id){try{await deleteDoc(doc(db,'income',id));}catch(e){showStatus('המחיקה נכשלה: '+e.message);}}
-g.onsubmit=async e=>{e.preventDefault();if(!admin){showStatus('רק מנהל יכול לעדכן את התקציב.');return;}const d=Object.fromEntries(new FormData(g)),id='i'+crypto.randomUUID().replaceAll('-','');d.amount=+d.amount;try{await setDoc(doc(db,'income',id),{...d,createdBy:currentUser.uid});g.reset();showStatus('ההכנסה נשמרה.');}catch(e){showStatus('השמירה נכשלה: '+e.message);}};
+async function delIncome(id){try{income=income.filter(x=>x.id!==id);writeStore(STORE_INCOME,income);budget();}catch(e){showStatus('המחיקה נכשלה: '+e.message);}}catch(e){showStatus('המחיקה נכשלה: '+e.message);}}
+g.onsubmit=async e=>{e.preventDefault();if(!admin){showStatus('רק מנהל יכול לעדכן את התקציב.');return;}const d=Object.fromEntries(new FormData(g)),id='i'+crypto.randomUUID().replaceAll('-','');d.amount=+d.amount;try{income.push({id,...d,createdBy:currentUser.uid});writeStore(STORE_INCOME,income);g.reset();showStatus('ההכנסה נשמרה בדפדפן זה.');budget();}catch(e){showStatus('השמירה נכשלה: '+e.message);}};
 function budget(){
   if(!admin){cash.replaceChildren(el('p','נתוני התקציב זמינים למנהל בלבד.','mute'));return;}
   const q={},add=(iso,key,v)=>{const d=new Date(iso),k=d.getFullYear()*10+Math.floor(d.getMonth()/3)+1;(q[k]??={in:0,out:0})[key]+=v;};
@@ -246,23 +197,8 @@ function budget(){
 $('#filter').onchange=cards_;$('#mfrom').onchange=$('#mto').onchange=report;
 document.querySelector('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;for(const b of e.currentTarget.children){b.setAttribute('aria-pressed',b.dataset.v===v);$('#'+b.dataset.v).hidden=b.dataset.v!==v;}};
 $('#f').elements.date.max=new Date().toLocaleDateString('sv-SE');
-onAuthStateChanged(auth,async user=>{
-  if(!user) {
-    if(stopRequests)stopRequests(); if(stopIncome)stopIncome();
-    rows=[]; income=[]; currentUser=null; admin=false; setSignedInUI(null);
-    if(!startingGuest) {
-      startingGuest=true;
-      try { await signInAnonymously(auth); }
-      catch(e) { $('#authMessage').textContent='התחברות אורח נכשלה: '+e.message; }
-      finally { startingGuest=false; }
-    }
-    return;
-  }
-  currentUser=user;
-  admin=!!user.emailVerified&&user.email?.toLowerCase()===ADMIN_EMAIL;
-  setSignedInUI(user);
-  showStatus('טוען נתונים…'); watchData();
-});
+setSignedInUI();
+watchData();
 </script>
 </body>
 </html>

@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == '1005340030@ort.edu.gov.il';
+    }
+
+    match /requests/{requestId} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || (
+        signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.stage == 0
+        && request.resource.data.keys().hasAll([
+          'item', 'qty', 'cat', 'unit', 'who', 'urg', 'note',
+          'stage', 'created', 'createdBy', 'createdByEmail'
+        ])
+        && request.resource.data.qty is int
+        && request.resource.data.qty > 0
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    match /income/{incomeId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+  }
+}

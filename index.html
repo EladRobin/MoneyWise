@@ -88,7 +88,7 @@ th,td{border:1px solid var(--line);padding:6px 10px;text-align:right;white-space
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, sendEmailVerification, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -126,8 +126,9 @@ $('#managerLoginForm').onsubmit=async e=>{
     const password=new FormData(e.currentTarget).get('password');
     const credential=await signInWithEmailAndPassword(auth,ADMIN_EMAIL,password);
     if(!credential.user.emailVerified) {
+      await sendEmailVerification(credential.user);
       await signOut(auth);
-      $('#managerLoginMessage').textContent='יש לאמת את כתובת הדוא״ל של חשבון המנהל דרך הודעת Firebase לפני הכניסה.';
+      $('#managerLoginMessage').textContent='שלחנו הודעת אימות לכתובת המנהל. אשר את כתובת הדוא״ל ונסה להתחבר שוב.';
     } else { $('#managerLoginPanel').hidden=true; e.currentTarget.reset(); }
   } catch(err) { $('#managerLoginMessage').textContent='הכניסה נכשלה: '+err.message; }
   finally { b.disabled=false; }

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>בקשות רכש</title>
+<meta name="claude:search" content="ניהול בקשות רכש מקצה לקצה בעברית. מגישים בקשה לפריט, המנהל האדמיניסטרטיבי מאשר, מזמין ומסמן קבלה, ודוח מציג גרף הוצאות חודשי עם עלייה וירידה, וטבלה לפי חודש וקטגוריה.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#14302e;--mute:#5d7270;--line:#cfdad8;--acc:#0b6e66;--on:#fff;--warn:#a85d00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1d1c;--card:#172927;--ink:#e3efed;--mute:#97adaa;--line:#2d4542;--acc:#4fc3b5;--on:#08211e;--warn:#f0ac55;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1d1c;--card:#172927;--ink:#e3efed;--mute:#97adaa;--line:#2d4542;--acc:#4fc3b5;--on:#08211e;--warn:#f0ac55;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font-size:1.7rem}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:0}
+button{cursor:pointer}
+button.main,nav button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:grid;gap:2px;font-size:.85rem;color:var(--mute)}
+.wide{grid-column:1/-1}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+article h3{margin:0;font-size:1.05rem}
+small,.mute{color:var(--mute)}
+.track{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0;font-size:.75rem;color:var(--mute);text-align:center}
+.track span{border-top:5px solid var(--line);padding-top:2px}
+.track span.done{border-color:var(--acc);color:var(--ink)}
+.urgent{color:var(--warn);font-weight:700}
+.scroll{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:right;white-space:nowrap}
+[hidden]{display:none!important}
+.head{justify-content:space-between;margin-top:12px;font-size:.9rem}
+.bar{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline:8px 4px}
+.down{color:var(--acc);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>בקשות רכש</h1>
+<nav>
+<button data-v="new" aria-pressed="true">בקשה חדשה</button>
+<button data-v="list" aria-pressed="false">מעקב וטיפול</button>
+<button data-v="rep" aria-pressed="false">דוח הוצאות</button>
+<button data-v="bud" aria-pressed="false" class="adm" hidden>תקציב וקופה</button>
+</nav>
+<p id="msg" class="mute" role="status">טוען…</p>
+<section id="new">
+<form id="f">
+<label class="wide">פריט<input name="item" required maxlength="100"></label>
+<label>כמות<input name="qty" type="number" min="1" value="1" required></label>
+<label>קטגוריה<select name="cat"></select></label>
+<label>שיוך<select name="unit" required><option value="">בחרו</option><option>חטיבה</option><option>תיכון</option><option>גם וגם</option></select></label>
+<label>שם המבקש<input name="who" required maxlength="50"></label>
+<label>דחיפות<select name="urg"><option>רגילה</option><option>דחוף</option></select></label>
+<label class="wide">הערות או קישור לספק<input name="note" maxlength="300"></label>
+<label class="adm" hidden>תאריך רכישה מהעבר (לא חובה)<input name="date" type="date"></label>
+<label class="adm" hidden>מחיר ליחידה<input name="price" type="number" min="0" step="0.01"></label>
+<button class="main wide">שליחת בקשה</button>
+</form>
+</section>
+<section id="list" hidden>
+<select id="filter" aria-label="סינון לפי סטטוס"><option value="">כל הסטטוסים</option></select>
+<div id="cards"></div>
+</section>
+<section id="rep" hidden><div class="row"><label>מחודש<input id="mfrom" type="month"></label><label>עד חודש<input id="mto" type="month"></label></div><div id="out"></div></section>
+<section id="bud" hidden>
+<form id="g">
+<label>סכום שנכנס<input name="amount" type="number" min="0.01" step="0.01" required></label>
+<label>תאריך קבלה<input name="date" type="date" required></label>
+<label>סוג<select name="kind"><option>רבעוני</option><option>חצי שנתי</option><option>בלתי צפוי</option></select></label>
+<label>מקור / הערה<input name="note" maxlength="100"></label>
+<button class="main wide">הוספת הכנסה</button>
+</form>
+<div id="cash"></div>
+</section>
+</main>
+<script>
+const CATS=['ציוד משרדי','מחשוב ותוכנה','ריהוט','ניקיון','כיבוד ומטבח','תחזוקה','אחר'];
+const UNITS=['חטיבה','תיכון','גם וגם','לא שויך'],COLORS=['var(--acc)','var(--warn)','#8a6bd1','#8a9896'];
+const STAGES=['ממתינה לאישור','אושרה','הוזמנה','התקבלה'],NEXT=['אישור','סימון כהוזמנה','סימון כהתקבלה'],NO='נדחתה';
+const $=s=>document.querySelector(s);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const money=n=>'₪'+n.toLocaleString('he-IL',{maximumFractionDigits:2});
+let db=null,admin=false,rows=[];const drafts={};
+f.cat.append(...CATS.map(c=>el('option',c)));
+filter.append(...[...STAGES,NO].map(s=>el('option',s)));
+document.querySelector('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;
+  for(const b of e.currentTarget.children){b.setAttribute('aria-pressed',b.dataset.v===v);$('#'+b.dataset.v).hidden=b.dataset.v!==v}};
+filter.onchange=()=>cards_();
+
+async function save(id,data){
+  try{
+    if(db)await db.doc('requests/'+id).set(data);
+    else{rows=rows.filter(r=>r.id!==id).concat({id,...data});draw()}
+    return true;
+  }catch(e){msg.textContent='השמירה נכשלה. בדקו שיש לכם הרשאת עריכה ונסו שוב.';return false}
+}
+f.onsubmit=async e=>{
+  e.preventDefault();
+  const{date,price,...d}=Object.fromEntries(new FormData(f));
+  if(date&&price===''){msg.textContent='לרכישה מהעבר צריך להזין גם מחיר ליחידה.';f.price.focus();return}
+  const when=(date?new Date(date+'T12:00'):new Date()).toISOString();
+  const btn=f.querySelector('button');btn.disabled=true;
+  if(await save('r'+Date.now()+Math.random().toString(36).slice(2,6),{...d,qty:+d.qty,stage:date?3:0,created:when,...(price===''?{}:{price:+price}),...(date?{ordered:when}:{})})){
+    f.item.value=f.note.value=f.price.value='';f.qty.value=1;msg.textContent=date?'הרכישה נשמרה בדוח.':'הבקשה נשלחה.';
+  }
+  btn.disabled=false;
+};
+function change(r,patch){const{id,...d}=r;delete drafts[id];save(id,{...d,...patch})}
+function cards_(){
+  const act=document.activeElement;if(act&&act.dataset.price)return;
+  const list=rows.filter(r=>!filter.value||filter.value===(r.stage<0?NO:STAGES[r.stage]))
+    .sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+  cards.replaceChildren(...list.map(r=>{
+    const a=el('article');
+    a.append(el('h3',`${r.item} × ${r.qty}`),el('small',`${r.unit||'לא שויך'}, ${r.cat}, ${r.who}, ${new Date(r.created).toLocaleDateString('he-IL')}`));
+    if(r.urg==='דחוף')a.append(el('div','דחוף','urgent'));
+    if(r.note)a.append(el('div',r.note));
+    if(r.stage<0)a.append(el('div',NO,'urgent'));
+    else{const t=el('div',null,'track');STAGES.forEach((s,i)=>t.append(el('span',s,i<=r.stage?'done':'')));a.append(t)}
+    if(r.price!=null)a.append(el('div',`מחיר ליחידה ${money(r.price)}, סה״כ ${money(r.price*r.qty)}`));
+    if(!admin)return a;
+    const bar=el('div',null,'row'),del=el('button','מחיקה');
+    del.onclick=async()=>{
+      if(!del.dataset.sure){del.dataset.sure=1;del.textContent='לחצו שוב למחיקה';return}
+      try{if(db)await db.doc('requests/'+r.id).delete();else{rows=rows.filter(x=>x.id!==r.id);draw()}}catch(e){msg.textContent='המחיקה נכשלה. נסו שוב.'}
+    };
+    if(r.stage<0){a.append(del);return a}
+    const p=el('input');p.type='number';p.min=0;p.step='0.01';p.placeholder='מחיר ליחידה';p.dataset.price=1;p.setAttribute('aria-label','מחיר ליחידה');
+    p.value=drafts[r.id]??r.price??'';p.oninput=()=>drafts[r.id]=p.value;
+    const val=()=>p.value===''?null:Math.max(0,+p.value);
+    const keep=el('button','שמירת מחיר');keep.onclick=()=>change(r,{price:val()});
+    const sel=el('select');sel.setAttribute('aria-label','שיוך');sel.append(...UNITS.map(u=>el('option',u)));sel.value=r.unit||'לא שויך';
+    sel.onchange=()=>{const{id,...d}=r;save(id,{...d,unit:sel.value})};
+    bar.append(sel,p,keep);
+    if(r.stage<3){const n=el('button',NEXT[r.stage],'main');n.onclick=()=>{
+      const price=val();
+      if(r.stage===1&&price==null){msg.textContent='כדי לסמן כהוזמנה יש להזין מחיר ליחידה.';p.focus();return}
+      change(r,{price,stage:r.stage+1,...(r.stage===1?{ordered:new Date().toISOString()}:{})})};bar.append(n)}
+    if(r.stage===0){const x=el('button','דחייה');x.onclick=()=>change(r,{stage:-1});bar.append(x)}
+    bar.append(del);a.append(bar);return a;
+  }));
+  if(!list.length)cards.append(el('p','אין בקשות להצגה. אפשר להוסיף בלשונית ״בקשה חדשה״.','mute'));
+}
+function report(){
+  const sums={},by={},used=new Set();
+  for(const r of rows){if(r.stage<2||r.price==null||!r.ordered)continue;
+    const d=new Date(r.ordered),m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    sums[m]??={};sums[m][r.cat]=(sums[m][r.cat]||0)+r.price*r.qty;used.add(r.cat);
+    const u=UNITS.includes(r.unit)?r.unit:'לא שויך';(by[m]??={})[u]=(by[m][u]||0)+r.price*r.qty}
+  const months=Object.keys(sums).filter(m=>(!mfrom.value||m>=mfrom.value)&&(!mto.value||m<=mto.value)).sort().reverse(),sec=$('#out');
+  if(!months.length){sec.replaceChildren(el('p','אין הוצאות להצגה. בדקו את טווח החודשים, או הזינו רכישה.','mute'));return}
+  const cats=[...used],t=el('table');
+  const line=(cells,tag)=>{const tr=el('tr');tr.append(...cells.map(c=>el(tag,c)));t.append(tr)};
+  line(['חודש',...cats,'סה״כ'],'th');
+  for(const m of months)line([m.split('-').reverse().join('/'),...cats.map(c=>money(sums[m][c]||0)),money(Object.values(sums[m]).reduce((a,b)=>a+b,0))],'td');
+  const w=el('div',null,'scroll');w.append(t);
+  const all=[],now=new Date(),pad=n=>String(n).padStart(2,'0'),cur=now.getFullYear()+'-'+pad(now.getMonth()+1),end=mto.value||(months[0]>cur?months[0]:cur);
+  for(let[y,m]=months.at(-1).split('-').map(Number);;m===12?(y++,m=1):m++){const k=y+'-'+pad(m);all.push(k);if(k>=end)break}
+  const totals=all.map(k=>Object.values(sums[k]||{}).reduce((a,b)=>a+b,0)),max=Math.max(...totals)||1;
+  const chart=el('article');chart.append(el('h3','סה״כ הוצאות לפי חודש'));
+  const dot=i=>{const s=el('span',null,'dot');s.style.background=COLORS[i];return s};
+  const legend=el('div',null,'row');UNITS.forEach((u,i)=>{const s=el('small',u);s.prepend(dot(i));legend.append(s)});chart.append(legend);
+  all.forEach((k,i)=>{
+    const v=totals[i],prev=totals[i-1],head=el('div',null,'row head'),bar=el('div',null,'bar');
+    head.append(el('span',k.split('-').reverse().join('/')+(k===cur?' (עד היום)':'')),el('b',money(v)));
+    if(prev){const p=Math.round((v-prev)/prev*100);head.append(el('span',p>0?`▲ עלייה של ${p}%`:p<0?`▼ ירידה של ${-p}%`:'ללא שינוי',p>0?'urgent':p<0?'down':'mute'))}
+    bar.style.width=v/max*100+'%';
+    const parts=el('small');
+    UNITS.forEach((u,j)=>{const x=by[k]?.[u];if(!x)return;const seg=el('span');seg.style.cssText=`flex:${x};background:${COLORS[j]}`;bar.append(seg);const s=el('span',`${u}: ${money(x)}  `);s.prepend(dot(j));parts.append(s)});
+    chart.append(head,bar,parts);
+  });
+  sec.replaceChildren(chart,w,el('p','החודש נקבע לפי תאריך ההזמנה. השינוי מחושב מול החודש הקודם.','mute'));
+}
+let income=[];
+async function delIncome(id){try{if(db)await db.doc('income/'+id).delete();else{income=income.filter(x=>x.id!==id);budget()}}catch(e){msg.textContent='המחיקה נכשלה. נסו שוב.'}}
+g.onsubmit=async e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(g)),id='i'+Date.now()+Math.random().toString(36).slice(2,6);d.amount=+d.amount;
+  try{if(db)await db.doc('income/'+id).set(d);else{income.push({id,...d});budget()}g.amount.value=g.note.value='';msg.textContent='ההכנסה נשמרה.'}
+  catch(e){msg.textContent='השמירה נכשלה. נסו שוב.'}
+};
+function budget(){
+  const q={},add=(iso,key,v)=>{const d=new Date(iso),k=d.getFullYear()*10+Math.floor(d.getMonth()/3)+1;(q[k]??={in:0,out:0})[key]+=v};
+  for(const i of income)add(i.date+'T12:00','in',i.amount);
+  for(const r of rows)if(r.stage>=2&&r.price!=null&&r.ordered)add(r.ordered,'out',r.price*r.qty);
+  const keys=Object.keys(q).sort(),tin=keys.reduce((s,k)=>s+q[k].in,0),tout=keys.reduce((s,k)=>s+q[k].out,0);
+  const pct=(o,i)=>i?Math.round(o/i*100)+'%':'אין הכנסה';
+  const top=el('article');top.append(el('h3','מצב הקופה'),el('div',`נכנס ${money(tin)}, יצא ${money(tout)}`),el('div',`יתרה ${money(tin-tout)}`,tin<tout?'urgent':''),el('div',`נוצל מההכנסות: ${pct(tout,tin)}`));
+  const max=Math.max(1,...keys.map(k=>Math.max(q[k].in,q[k].out)));let bal=0;
+  const cards_q=keys.map(k=>{
+    const x=q[k],a=el('article');bal+=x.in-x.out;
+    a.append(el('h3',`רבעון ${k%10}, ${Math.floor(k/10)}`));
+    for(const[t,v,c]of[['נכנס',x.in,'var(--acc)'],['יצא',x.out,'var(--warn)']]){const b=el('div',null,'bar');b.style.cssText=`width:${v/max*100}%;background:${c}`;a.append(el('small',`${t}: ${money(v)}`),b)}
+    a.append(el('div',`יצא מתוך מה שנכנס ברבעון: ${pct(x.out,x.in)}`),el('small',`יתרה מצטברת: ${money(bal)}`));return a;
+  }).reverse();
+  const list=[...income].sort((a,b)=>b.date.localeCompare(a.date)).map(i=>{
+    const a=el('article'),del=el('button','מחיקה');
+    del.onclick=()=>{if(del.dataset.sure)delIncome(i.id);else{del.dataset.sure=1;del.textContent='לחצו שוב למחיקה'}};
+    a.append(el('div',`${money(i.amount)}, ${i.kind}, ${i.date.split('-').reverse().join('/')} ${i.note||''}`),del);return a;
+  });
+  cash.replaceChildren(top,...cards_q,...(list.length?[el('h3','הכנסות שהוזנו'),...list]:[]));
+}
+function draw(){budget();g.date.max=new Date().toLocaleDateString('sv-SE');for(const x of document.querySelectorAll('.adm'))x.hidden=!admin;cards_();report()}
+mfrom.onchange=mto.onchange=report;
+f.date.max=new Date().toLocaleDateString('sv-SE');
+document.addEventListener('focusout',e=>{if(e.target.dataset.price)setTimeout(cards_,200)});
+(async()=>{
+  try{db=await window.claude?.use('db')}catch(e){}
+  if(!db){admin=true;msg.textContent='מצב תצוגה: הנתונים לא יישמרו.';draw();return}
+  try{const u=await claude.use('user');admin=!!(await u?.canEdit())}catch(e){}
+  db.collection('income').onSnapshot(s=>{income=s.docs.map(d=>({id:d.id,...d.data()}));budget()},
+    ()=>msg.textContent='טעינת ההכנסות נכשלה. רעננו את הדף.');
+  db.collection('requests').onSnapshot(s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));msg.textContent='';draw()},
+    ()=>msg.textContent='טעינת הבקשות נכשלה. רעננו את הדף.');
+})();
+</script>
+</body>
+</html>

@@ -139,7 +139,7 @@ function setSignedInUI(user) {
 }
 function showStatus(t){msg.textContent=t;}
 function draw(){
-  $('#budgetTab').hidden=!admin; $('#budgetSection').hidden=true;
+  $('#budgetTab').hidden=!admin;
   document.querySelectorAll('.adm').forEach(x=>x.hidden=!admin);
   cards_(); report(); budget();
 }
@@ -149,9 +149,11 @@ function watchData(){
     rows=s.docs.map(d=>({id:d.id,...d.data()}));
     showStatus(''); draw();
   },e=>showStatus('טעינת הבקשות נכשלה. בדוק את כללי Firestore: '+e.message));
-  stopIncome=onSnapshot(collection(db,'income'),s=>{
-    income=s.docs.map(d=>({id:d.id,...d.data()})); budget();
-  },e=>showStatus('טעינת ההכנסות נכשלה. בדוק הרשאות מנהל ב-Firestore: '+e.message));
+  if(admin) {
+    stopIncome=onSnapshot(collection(db,'income'),s=>{
+      income=s.docs.map(d=>({id:d.id,...d.data()})); budget();
+    },e=>showStatus('טעינת ההכנסות נכשלה. בדוק הרשאות מנהל ב-Firestore: '+e.message));
+  } else { income=[]; budget(); }
 }
 async function save(id,data){
   try {

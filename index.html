@@ -127,7 +127,6 @@ $('#managerLoginForm').onsubmit=async e=>{
     const credential=await signInWithEmailAndPassword(auth,ADMIN_EMAIL,password);
     if(!credential.user.emailVerified) {
       await signOut(auth);
-      await signInAnonymously(auth);
       $('#managerLoginMessage').textContent='יש לאמת את כתובת הדוא״ל של חשבון המנהל דרך הודעת Firebase לפני הכניסה.';
     } else { $('#managerLoginPanel').hidden=true; e.currentTarget.reset(); }
   } catch(err) { $('#managerLoginMessage').textContent='הכניסה נכשלה: '+err.message; }

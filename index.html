@@ -42,9 +42,11 @@ th,td{border:1px solid var(--line);padding:6px 10px;text-align:right;white-space
 </head>
 <body>
 <main>
-<section id="authPanel" class="auth"><h1>MoneyWise</h1><p>יש להתחבר באמצעות חשבון Google כדי לצפות בנתונים המשותפים.</p><button id="googleLogin" class="main">כניסה עם Google</button><p id="authMessage" role="status" class="mute"></p></section>
+<section id="authPanel" class="auth"><h1>MoneyWise</h1><p id="authMessage" role="status" class="mute">מתחבר למערכת…</p></section>
 <div id="app" hidden>
-<h1>MoneyWise · בקשות רכש</h1><div class="row head"><span id="userInfo" class="mute"></span><button id="logout">יציאה</button></div><p id="adminEmailNote" class="mute" hidden>מחובר כמשתמש רגיל: ניתן לצפות ולהגיש בקשות.</p>
+<h1>MoneyWise · בקשות רכש</h1><div class="row head"><span id="userInfo" class="mute">משתמש אורח</span><span class="row"><button id="managerLoginBtn">כניסת מנהל</button><button id="logout" hidden>יציאה מחשבון מנהל</button></span></div>
+<section id="managerLoginPanel" class="auth" hidden><h2>כניסת מנהל</h2><form id="managerLoginForm"><label class="wide">סיסמת מנהל<input name="password" type="password" autocomplete="current-password" required></label><button class="main wide">כניסה</button></form><p id="managerLoginMessage" class="mute" role="status"></p><button id="cancelManagerLogin" type="button">ביטול</button></section>
+<p id="adminEmailNote" class="mute" hidden>מחובר כמשתמש אורח: ניתן לצפות ולהגיש בקשות.</p>
 <nav>
 <button data-v="new" aria-pressed="true">בקשה חדשה</button>
 <button data-v="list" aria-pressed="false">מעקב וטיפול</button>
@@ -86,7 +88,7 @@ th,td{border:1px solid var(--line);padding:6px 10px;text-align:right;white-space
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -102,8 +104,6 @@ const ADMIN_EMAIL = "1005340030@ort.edu.gov.il".toLowerCase();
 const appFirebase = initializeApp(firebaseConfig);
 const auth = getAuth(appFirebase);
 const db = getFirestore(appFirebase);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
 
 const $ = s => document.querySelector(s);
 const el = (tag, text, cls) => { const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e; };
@@ -117,25 +117,33 @@ const f=$('#f'), g=$('#g'), msg=$('#msg'), cards=$('#cards'), filter=$('#filter'
 f.elements.cat.append(...CATS.map(c=>el('option',c)));
 filter.append(...[...STAGES,NO].map(s=>el('option',s)));
 
-$('#googleLogin').onclick=async()=>{
-  const b=$('#googleLogin'); b.disabled=true; $('#authMessage').textContent='מתחבר לחשבון Google…';
-  try { await signInWithPopup(auth,provider); }
-  catch(e) {
-    if(['auth/popup-blocked','auth/popup-closed-by-user','auth/operation-not-supported-in-this-environment'].includes(e.code)) {
-      try { await signInWithRedirect(auth,provider); }
-      catch(err) { $('#authMessage').textContent='הכניסה נכשלה: '+err.message; b.disabled=false; }
-    } else { $('#authMessage').textContent='הכניסה נכשלה: '+e.message; b.disabled=false; }
-  }
+$('#managerLoginBtn').onclick=()=>{$('#managerLoginPanel').hidden=false;$('#managerLoginMessage').textContent='';};
+$('#cancelManagerLogin').onclick=()=>{$('#managerLoginPanel').hidden=true;$('#managerLoginForm').reset();};
+$('#managerLoginForm').onsubmit=async e=>{
+  e.preventDefault(); const b=e.currentTarget.querySelector('button[type="submit"],button:not([type])'); b.disabled=true;
+  $('#managerLoginMessage').textContent='בודק פרטי מנהל…';
+  try {
+    const password=new FormData(e.currentTarget).get('password');
+    const credential=await signInWithEmailAndPassword(auth,ADMIN_EMAIL,password);
+    if(!credential.user.emailVerified) {
+      await signOut(auth);
+      await signInAnonymously(auth);
+      $('#managerLoginMessage').textContent='יש לאמת את כתובת הדוא״ל של חשבון המנהל דרך הודעת Firebase לפני הכניסה.';
+    } else { $('#managerLoginPanel').hidden=true; e.currentTarget.reset(); }
+  } catch(err) { $('#managerLoginMessage').textContent='הכניסה נכשלה: '+err.message; }
+  finally { b.disabled=false; }
 };
-$('#logout').onclick=()=>signOut(auth);
-getRedirectResult(auth).catch(e=>$('#authMessage').textContent='הכניסה נכשלה: '+e.message);
-
+$('#logout').onclick=async()=>{try{await signOut(auth);await signInAnonymously(auth);}catch(e){showStatus('היציאה נכשלה: '+e.message);}};
+let startingGuest=false;
 function setSignedInUI(user) {
   $('#authPanel').hidden=!!user; $('#app').hidden=!user;
   if(user) {
-    $('#userInfo').textContent=(user.displayName||user.email||'משתמש')+(user.email===ADMIN_EMAIL?' · מנהל':'');
-    $('#adminEmailNote').hidden=user.email===ADMIN_EMAIL;
-  } else { $('#userInfo').textContent=''; $('#authMessage').textContent=''; }
+    const isAdmin=user.email?.toLowerCase()===ADMIN_EMAIL&&user.emailVerified;
+    $('#userInfo').textContent=isAdmin?'מחובר כמנהל':'מחובר כמשתמש אורח';
+    $('#adminEmailNote').hidden=isAdmin;
+    $('#managerLoginBtn').hidden=isAdmin;
+    $('#logout').hidden=!isAdmin;
+  } else { $('#userInfo').textContent=''; }
 }
 function showStatus(t){msg.textContent=t;}
 function draw(){
@@ -238,11 +246,22 @@ function budget(){
 $('#filter').onchange=cards_;$('#mfrom').onchange=$('#mto').onchange=report;
 document.querySelector('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;for(const b of e.currentTarget.children){b.setAttribute('aria-pressed',b.dataset.v===v);$('#'+b.dataset.v).hidden=b.dataset.v!==v;}};
 $('#f').elements.date.max=new Date().toLocaleDateString('sv-SE');
-onAuthStateChanged(auth,user=>{
-  currentUser=user; admin=!!user&&user.emailVerified&&user.email?.toLowerCase()===ADMIN_EMAIL;
+onAuthStateChanged(auth,async user=>{
+  if(!user) {
+    if(stopRequests)stopRequests(); if(stopIncome)stopIncome();
+    rows=[]; income=[]; currentUser=null; admin=false; setSignedInUI(null);
+    if(!startingGuest) {
+      startingGuest=true;
+      try { await signInAnonymously(auth); }
+      catch(e) { $('#authMessage').textContent='התחברות אורח נכשלה: '+e.message; }
+      finally { startingGuest=false; }
+    }
+    return;
+  }
+  currentUser=user;
+  admin=!!user.emailVerified&&user.email?.toLowerCase()===ADMIN_EMAIL;
   setSignedInUI(user);
-  if(!user){if(stopRequests)stopRequests();if(stopIncome)stopIncome();rows=[];income=[];return;}
-  showStatus('טוען נתונים…');watchData();
+  showStatus('טוען נתונים…'); watchData();
 });
 </script>
 </body>

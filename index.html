@@ -173,7 +173,7 @@ f.onsubmit=async e=>{
   const id='r'+crypto.randomUUID().replaceAll('-','');
   const payload={...d,qty:+d.qty,stage:admin&&date?3:0,created:when,createdBy:currentUser.uid,createdByEmail:currentUser.email||'',...(admin&&price!==''?{price:+price}:{}),...(admin&&date?{ordered:when}:{})};
   if(await save(id,payload)){
-    f.elements.item.value=f.elements.note.value='';f.elements.qty.value=1;
+    f.querySelector('[name="item"]').value=f.elements.note.value='';f.elements.qty.value=1;
     if(admin){f.elements.price.value='';f.elements.date.value='';}
     showStatus(admin&&date?'הרכישה ההיסטורית נשמרה בדוח.':'הבקשה נשלחה בהצלחה.');
   }

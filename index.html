@@ -133,9 +133,13 @@ function startCloudListeners(){
     rows=snap.docs.map(d=>({id:d.id,...d.data()}));
     dataReady=true;draw();showStatus('הנתונים מסונכרנים עם Firebase.');
   },err=>showStatus('שגיאה בטעינת הבקשות: '+err.message));
-  stopIncome=onSnapshot(collection(db,'income'),snap=>{
-    income=snap.docs.map(d=>({id:d.id,...d.data()}));draw();
-  },err=>showStatus('שגיאה בטעינת התקציב: '+err.message));
+  if(admin){
+    stopIncome=onSnapshot(collection(db,'income'),snap=>{
+      income=snap.docs.map(d=>({id:d.id,...d.data()}));draw();
+    },err=>showStatus('שגיאה בטעינת התקציב: '+err.message));
+  }else{
+    stopIncome=null;income=[];draw();
+  }
 }
 onAuthStateChanged(auth,async user=>{
   if(!user){

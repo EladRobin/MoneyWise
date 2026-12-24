@@ -9,11 +9,15 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email == '1005340030@ort.edu.gov.il';
     }
+    function isGuest() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
 
     match /requests/{requestId} {
       allow read: if signedIn();
       allow create: if isAdmin() || (
-        signedIn()
+        isGuest()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.stage == 0
         && request.resource.data.keys().hasAll([
